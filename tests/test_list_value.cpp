@@ -54,7 +54,7 @@ TEST(ListValueTest, EmptyList) {
 }
 
 TEST(ListCommandsTest, LpushRpush) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     
@@ -76,7 +76,7 @@ TEST(ListCommandsTest, LpushRpush) {
 }
 
 TEST(ListCommandsTest, LpopRpop) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     
@@ -97,7 +97,7 @@ TEST(ListCommandsTest, LpopRpop) {
 }
 
 TEST(ListCommandsTest, Lrange) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     
@@ -119,7 +119,7 @@ TEST(ListCommandsTest, Lrange) {
 }
 
 TEST(ListCommandsTest, PopFromEmpty) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     
@@ -129,7 +129,7 @@ TEST(ListCommandsTest, PopFromEmpty) {
 }
 
 TEST(ListCommandsTest, TypeMismatch) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     

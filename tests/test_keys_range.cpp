@@ -15,7 +15,7 @@ public:
 };
 
 TEST(KeysRangeTest, BasicRange) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("apple", std::make_unique<StringValue>("1"));
     store.set("banana", std::make_unique<StringValue>("2"));
     store.set("cherry", std::make_unique<StringValue>("3"));
@@ -30,7 +30,7 @@ TEST(KeysRangeTest, BasicRange) {
 }
 
 TEST(KeysRangeTest, EmptyRange) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("a", std::make_unique<StringValue>("1"));
     store.set("z", std::make_unique<StringValue>("2"));
     
@@ -39,7 +39,7 @@ TEST(KeysRangeTest, EmptyRange) {
 }
 
 TEST(KeysRangeTest, CommandIntegration) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     

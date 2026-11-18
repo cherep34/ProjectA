@@ -15,7 +15,7 @@ public:
 };
 
 TEST(AlgorithmsTest, CountKeys) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
 
@@ -29,7 +29,7 @@ TEST(AlgorithmsTest, CountKeys) {
 }
 
 TEST(AlgorithmsTest, FindKey) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
 
@@ -49,7 +49,7 @@ TEST(AlgorithmsTest, FindKey) {
 }
 
 TEST(AlgorithmsTest, DelKeys) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
 
@@ -70,7 +70,7 @@ TEST(AlgorithmsTest, DelKeys) {
 }
 
 TEST(AlgorithmsTest, ScanCommand) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
 

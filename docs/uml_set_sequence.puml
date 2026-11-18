@@ -1,0 +1,28 @@
+@startuml
+title Sequence Diagram: SET command execution
+
+actor User
+participant "main.cpp" as Main
+participant "Parser" as Parser
+participant "CommandRegistry" as Registry
+participant "Store" as Store
+participant "IStorageEngine" as Engine
+participant "StdEngine" as Std
+participant "AppendOnlyLog" as Log
+
+User -> Main: SET mykey "hello"
+Main -> Parser: parse("SET mykey \"hello\"")
+Parser --> Main: SetCommand{key="mykey", value="hello"}
+Main -> Registry: execute("SET", ["mykey", "hello"])
+Registry -> Store: set("mykey", StringValue("hello"))
+Store -> Engine: put("mykey", StringValue("hello"))
+Engine -> Std: put("mykey", StringValue("hello"))
+Std -> Std: data.insert_or_assign("mykey", ...)
+Std --> Engine: void
+Engine --> Store: void
+Store --> Registry: void
+Registry -> Log: append("SET mykey hello")
+Registry --> Main: void
+Main --> User: OK
+
+@enduml

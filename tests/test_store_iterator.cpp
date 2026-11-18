@@ -12,7 +12,7 @@ TEST(StoreIteratorTest, ForwardIteratorConcept) {
 }
 
 TEST(StoreIteratorTest, BasicIteration) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("key1", std::make_unique<StringValue>("val1"));
     store.set("key2", std::make_unique<StringValue>("val2"));
     store.set("key3", std::make_unique<StringValue>("val3"));
@@ -29,7 +29,7 @@ TEST(StoreIteratorTest, BasicIteration) {
 }
 
 TEST(StoreIteratorTest, EmptyStore) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     
     EXPECT_EQ(store.begin(), store.end());
     
@@ -41,7 +41,7 @@ TEST(StoreIteratorTest, EmptyStore) {
 }
 
 TEST(StoreIteratorTest, STLAlgorithms) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("apple", std::make_unique<StringValue>("1"));
     store.set("banana", std::make_unique<StringValue>("2"));
     store.set("cherry", std::make_unique<StringValue>("3"));
@@ -57,7 +57,7 @@ TEST(StoreIteratorTest, STLAlgorithms) {
 }
 
 TEST(StoreIteratorTest, IncrementOperators) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("a", std::make_unique<StringValue>("1"));
     store.set("b", std::make_unique<StringValue>("2"));
     

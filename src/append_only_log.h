@@ -1,58 +1,32 @@
 #pragma once
 
+#include "ilog_sink.h"
+#include <memory>
 #include <string>
-#include <fstream>
-#include <stdexcept>
 
 class AppendOnlyLog {
-    std::ofstream file_;
-    std::string filename_;
+private:
+    std::unique_ptr<ILogSink> sink_;
     
 public:
-    explicit AppendOnlyLog(const std::string& filename) 
-        : filename_(filename) 
-    {
-        file_.open(filename, std::ios::app);
-        if (!file_.is_open()) {
-            throw std::runtime_error("Failed to open log file: " + filename);
-        }
-    }
+    explicit AppendOnlyLog(std::unique_ptr<ILogSink> sink)
+        : sink_(std::move(sink)) {}
     
-
-    ~AppendOnlyLog() noexcept {
-        if (file_.is_open()) {
-            file_.flush();
-            file_.close();
-        }
+    static AppendOnlyLog create_file_log(const std::string& filename) {
+        return AppendOnlyLog(std::make_unique<FileLogSink>(filename));
     }
     
     AppendOnlyLog(const AppendOnlyLog&) = delete;
     AppendOnlyLog& operator=(const AppendOnlyLog&) = delete;
     
-    AppendOnlyLog(AppendOnlyLog&& other) noexcept
-        : file_(std::move(other.file_))
-        , filename_(std::move(other.filename_))
-    {}
+    AppendOnlyLog(AppendOnlyLog&&) noexcept = default;
+    AppendOnlyLog& operator=(AppendOnlyLog&&) noexcept = default;
     
-    AppendOnlyLog& operator=(AppendOnlyLog&& other) noexcept {
-        if (this != &other) {
-            if (file_.is_open()) {
-                file_.flush();
-                file_.close();
-            }
-            file_ = std::move(other.file_);
-            filename_ = std::move(other.filename_);
-        }
-        return *this;
-    }
-    
-
     void log(const std::string& message) {
-        if (file_.is_open()) {
-            file_ << message << "\n";
-            file_.flush(); 
+        if (sink_) {
+            sink_->write(message);
         }
     }
     
-    const std::string& filename() const { return filename_; }
+    ILogSink* sink() const { return sink_.get(); }
 };

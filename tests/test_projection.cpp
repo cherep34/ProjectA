@@ -4,7 +4,7 @@
 
 // Тест: сортировка по длине ключа через проекцию
 TEST(ProjectionTest, SortByLengthViaProjection) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("a", std::make_unique<StringValue>("1"));
     store.set("abc", std::make_unique<StringValue>("3"));
     store.set("ab", std::make_unique<StringValue>("2"));
@@ -21,7 +21,7 @@ TEST(ProjectionTest, SortByLengthViaProjection) {
 
 // Тест: сортировка через лямбду даёт тот же результат
 TEST(ProjectionTest, SortByLengthViaLambda) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("a", std::make_unique<StringValue>("1"));
     store.set("abc", std::make_unique<StringValue>("3"));
     store.set("ab", std::make_unique<StringValue>("2"));
@@ -38,7 +38,7 @@ TEST(ProjectionTest, SortByLengthViaLambda) {
 
 // Тест: оба метода дают одинаковый результат
 TEST(ProjectionTest, ProjectionAndLambdaGiveSameResult) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("x", std::make_unique<StringValue>("v"));
     store.set("long_key", std::make_unique<StringValue>("v"));
     store.set("mid", std::make_unique<StringValue>("v"));

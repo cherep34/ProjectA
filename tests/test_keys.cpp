@@ -9,7 +9,7 @@
 
 // Тест: базовая работа KEYS
 TEST(KeysTest, BasicKeys) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("user:1", std::make_unique<StringValue>("alice"));
     store.set("user:2", std::make_unique<StringValue>("bob"));
     store.set("post:1", std::make_unique<StringValue>("hello"));
@@ -30,7 +30,7 @@ TEST(KeysTest, BasicKeys) {
 
 // Тест: KEYS с ограничением (take)
 TEST(KeysTest, KeysWithLimit) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("key1", std::make_unique<StringValue>("v1"));
     store.set("key2", std::make_unique<StringValue>("v2"));
     store.set("key3", std::make_unique<StringValue>("v3"));
@@ -72,7 +72,7 @@ TEST(KeysTest, LazyEvaluation) {
 
 // Тест: пустой результат
 TEST(KeysTest, EmptyResult) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("user:1", std::make_unique<StringValue>("alice"));
     
     auto result = store.keys("post:*");

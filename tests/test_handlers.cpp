@@ -18,7 +18,7 @@ public:
 };
 
 TEST(HandlersTest, AppendToNewKey) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     
@@ -28,7 +28,7 @@ TEST(HandlersTest, AppendToNewKey) {
 }
 
 TEST(HandlersTest, AppendToExistingKey) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     store.set("mykey", std::make_unique<StringValue>("Hello"));
@@ -39,7 +39,7 @@ TEST(HandlersTest, AppendToExistingKey) {
 }
 
 TEST(HandlersTest, AppendToNonString) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     store.set("mykey", std::make_unique<IntValue>(42));
@@ -50,7 +50,7 @@ TEST(HandlersTest, AppendToNonString) {
 }
 
 TEST(HandlersTest, StrlenExisting) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     store.set("mykey", std::make_unique<StringValue>("Hello"));
@@ -61,7 +61,7 @@ TEST(HandlersTest, StrlenExisting) {
 }
 
 TEST(HandlersTest, StrlenMissing) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     
@@ -71,7 +71,7 @@ TEST(HandlersTest, StrlenMissing) {
 }
 
 TEST(HandlersTest, GetsetWithOldValue) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     store.set("mykey", std::make_unique<StringValue>("old"));
@@ -82,7 +82,7 @@ TEST(HandlersTest, GetsetWithOldValue) {
 }
 
 TEST(HandlersTest, GetsetNoOldValue) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     CommandRegistry registry;
     register_all_commands(registry, store);
     

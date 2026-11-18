@@ -15,7 +15,7 @@ TEST(KeyLikeTest, ConceptSatisfied) {
 
 // Тест: Store::set принимает разные типы ключей
 TEST(KeyLikeTest, SetWithDifferentKeyTypes) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     
     store.set(std::string("key1"), std::make_unique<StringValue>("val1"));
     
@@ -29,7 +29,7 @@ TEST(KeyLikeTest, SetWithDifferentKeyTypes) {
 
 // Тест: Store::get принимает разные типы ключей
 TEST(KeyLikeTest, GetWithDifferentKeyTypes) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("key", std::make_unique<StringValue>("value"));
 
     auto v1 = store.get(std::string("key"));
@@ -47,7 +47,7 @@ TEST(KeyLikeTest, GetWithDifferentKeyTypes) {
 
 // Тест: Store::del принимает разные типы ключей
 TEST(KeyLikeTest, DelWithDifferentKeyTypes) {
-    Store store;
+    Store store(std::make_unique<StdEngine>());
     store.set("key", std::make_unique<StringValue>("value"));
     
     EXPECT_TRUE(store.del(std::string_view("key")));

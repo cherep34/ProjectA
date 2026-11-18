@@ -30,7 +30,6 @@ private:
         return key == pattern;
     }
     
-    // Вспомогательный метод: собрать все ключи в вектор
     std::vector<std::string> all_keys() const {
         std::vector<std::string> keys;
         for (auto it = engine->begin(); it != engine->end(); ++it) {
@@ -40,7 +39,8 @@ private:
     }
     
 public:
-    Store() : engine(std::make_unique<StdEngine>()) {}
+    Store() = delete;
+    
     explicit Store(std::unique_ptr<IStorageEngine> eng) : engine(std::move(eng)) {}
     
     Store(const Store&) = delete;

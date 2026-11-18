@@ -4,6 +4,7 @@
 #include <vector>
 #include <memory>
 #include "store.h"
+#include "ilog_sink.h"
 #include "std_engine.h"
 #include "hash_engine.h"
 #include "bad_hash_engine.h"
@@ -21,7 +22,7 @@ std::vector<std::string> tokenize_simple(const std::string& line) {
 }
 
 int main(int argc, char* argv[]) {
-    // Выбор движка через параметр запуска
+    
     std::unique_ptr<IStorageEngine> engine;
     if (argc > 1 && std::string(argv[1]) == "--engine=hash") {
         std::cout << "Using HashEngine (FNV-1a, chaining)\n";
@@ -34,14 +35,17 @@ int main(int argc, char* argv[]) {
         engine = std::make_unique<StdEngine>();
     }
     
+    std::unique_ptr<ILogSink> log_sink = std::make_unique<FileLogSink>("kvs.log");
+    
     Store store(std::move(engine));
-    CommandRegistry registry;
+    CommandRegistry registry(std::move(log_sink)); 
     register_all_commands(registry, store);
     
     std::cout << "KVS ready. Type commands:\n"
               << "  Basic: SET, GET, DEL, EXISTS, TYPE, INCR, MSET, KEYS\n"
               << "  String: APPEND, STRLEN, GETSET\n"
-              << "  List: LPUSH, RPUSH, LPOP, RPOP, LRANGE\n";
+              << "  List: LPUSH, RPUSH, LPOP, RPOP, LRANGE\n"
+              << "  Range: KEYSRANGE, COUNTKEYS, FINDKEY, DEL_KEYS, SCAN\n";
     
     std::string line;
     while (std::getline(std::cin, line)) {

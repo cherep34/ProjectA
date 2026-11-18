@@ -1,0 +1,173 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam shadowing false
+
+title KVS Project - Class Diagram AFTER Refactoring (Stage 9)
+
+package "Values (domain)" {
+    interface IValue {
+        <<interface>>
+        +to_string() : string
+        +clone() : unique_ptr<IValue>
+        +is_string() : bool
+        +is_int() : bool
+        +is_double() : bool
+        +is_list() : bool
+    }
+    
+    class StringValue
+    class IntValue
+    class DoubleValue
+    class ListValue
+    
+    IValue <|-- StringValue
+    IValue <|-- IntValue
+    IValue <|-- DoubleValue
+    IValue <|-- ListValue
+}
+
+package "Storage Infrastructure" {
+    interface IStorageEngine {
+        <<interface>>
+        +put(key, value)
+        +get(key) : IValue*
+        +erase(key) : bool
+        +contains(key) : bool
+        +size() : size_t
+        +begin() : StoreIterator
+        +end() : StoreIterator
+        +clear()
+        +keys_range(from, to) : vector<string>
+    }
+    
+    class StdEngine
+    class HashEngine
+    class BadHashEngine
+    
+    IStorageEngine <|.. StdEngine
+    IStorageEngine <|.. HashEngine
+    IStorageEngine <|.. BadHashEngine
+    
+    class FNV1a {
+        <<function>>
+        +fnv1a_hash(key) : size_t
+    }
+    
+    class BadHash {
+        <<function>>
+        +bad_hash(key) : size_t
+    }
+    
+    HashEngine ..> FNV1a : uses
+    BadHashEngine ..> BadHash : uses
+}
+
+package "Store (application)" {
+    class Store {
+        -engine : unique_ptr<IStorageEngine>
+        +set(key, value)
+        +get(key) : optional<IValue*>
+        +del(key) : bool
+        +keys(pattern, limit) : vector<string>
+        +keys_range(from, to) : vector<string>
+        +sorted_keys_by_length() : vector<string>
+        +begin() : StoreIterator
+        +end() : StoreIterator
+    }
+    
+    note right of Store
+      **Исправлено DIP**: конструктор
+      по умолчанию удалён.
+      Движок передаётся явно.
+    end note
+    
+    class StoreIterator {
+        <<forward_iterator>>
+        +operator*() : string
+        +operator++()
+        +operator==()
+    }
+}
+
+package "Commands" {
+    class CommandRegistry {
+        -handlers_ : map<string, Handler>
+        -log_sink_ : unique_ptr<ILogSink>
+        +register_command(name, handler)
+        +execute(cmd, args)
+    }
+    
+    note right of CommandRegistry
+      **Исправлено DIP**: зависит
+      от ILogSink, а не от FileLogSink
+    end note
+}
+
+package "Abstractions (NEW)" {
+    interface ILogSink {
+        <<interface>>
+        +write(entry)
+    }
+    
+    class FileLogSink
+    class MemoryLogSink
+    class NullLogSink
+    
+    ILogSink <|.. FileLogSink
+    ILogSink <|.. MemoryLogSink
+    ILogSink <|.. NullLogSink
+    
+    interface IClock {
+        <<interface>>
+        +now() : time_point
+    }
+    
+    class SystemClock
+    class FakeClock
+    
+    IClock <|.. SystemClock
+    IClock <|.. FakeClock
+}
+
+package "Utilities" {
+    class AppendOnlyLog {
+        -sink_ : unique_ptr<ILogSink>
+        +log(message)
+    }
+    
+    class OwningBuffer {
+        -data : char*
+        -size : size_t
+    }
+    
+    class Parser {
+        +parse(line) : Command
+    }
+    
+    class RecordVersion {
+        +generation : int
+        +timestamp : int64_t
+    }
+}
+
+' Связи
+Store --> IStorageEngine : composition (явная)
+StoreIterator ..> IStorageEngine : iterates
+CommandRegistry --> ILogSink : composition
+CommandRegistry --> Store : uses
+AppendOnlyLog --> ILogSink : composition
+Parser ..> CommandRegistry : produces commands
+
+note bottom of ILogSink
+  **Новый интерфейс** для
+  инъекции зависимости логирования
+end note
+
+note bottom of IClock
+  **Новый интерфейс** для
+  инъекции зависимости времени
+end note
+
+@enduml

@@ -1,0 +1,142 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam shadowing false
+
+title KVS Project - Class Diagram (Stage 8)
+
+package "Values (domain)" {
+    interface IValue {
+        <<interface>>
+        +to_string() : string
+        +clone() : unique_ptr<IValue>
+        +is_string() : bool
+        +is_int() : bool
+        +is_double() : bool
+        +is_list() : bool
+    }
+    
+    class StringValue
+    class IntValue
+    class DoubleValue
+    class ListValue
+    
+    IValue <|-- StringValue
+    IValue <|-- IntValue
+    IValue <|-- DoubleValue
+    IValue <|-- ListValue
+}
+
+package "Storage Infrastructure" {
+    interface IStorageEngine {
+        <<interface>>
+        +put(key, value)
+        +get(key) : IValue*
+        +erase(key) : bool
+        +contains(key) : bool
+        +size() : size_t
+        +begin() : StoreIterator
+        +end() : StoreIterator
+        +clear()
+        +keys_range(from, to) : vector<string>
+    }
+    
+    class StdEngine
+    class HashEngine
+    class BadHashEngine
+    
+    IStorageEngine <|.. StdEngine
+    IStorageEngine <|.. HashEngine
+    IStorageEngine <|.. BadHashEngine
+    
+    class FNV1a {
+        <<function>>
+        +fnv1a_hash(key) : size_t
+    }
+    
+    class BadHash {
+        <<function>>
+        +bad_hash(key) : size_t
+    }
+    
+    HashEngine ..> FNV1a : uses
+    BadHashEngine ..> BadHash : uses
+}
+
+package "Store (application)" {
+    class Store {
+        -engine : unique_ptr<IStorageEngine>
+        +set(key, value)
+        +get(key) : optional<IValue*>
+        +del(key) : bool
+        +keys(pattern, limit) : vector<string>
+        +keys_range(from, to) : vector<string>
+        +sorted_keys_by_length() : vector<string>
+        +begin() : StoreIterator
+        +end() : StoreIterator
+    }
+    
+    class StoreIterator {
+        <<forward_iterator>>
+        +operator*() : string
+        +operator++()
+        +operator==()
+    }
+}
+
+package "Commands" {
+    class CommandRegistry {
+        -handlers_ : map<string, Handler>
+        +register_command(name, handler)
+        +execute(cmd, args)
+    }
+    
+    class CommandCache {
+        <<deprecated>>
+    }
+}
+
+package "Utilities" {
+    class OwningBuffer {
+        -data : char*
+        -size : size_t
+    }
+    
+    class AppendOnlyLog {
+        -file : ofstream
+        +append(entry)
+    }
+    
+    class Parser {
+        +parse(line) : Command
+    }
+    
+    class RecordVersion {
+        +generation : int
+        +timestamp : int64_t
+    }
+    
+    interface Serializable {
+        <<concept>>
+    }
+}
+
+' Связи
+Store --> IStorageEngine : composition
+StoreIterator ..> IStorageEngine : iterates
+CommandRegistry --> Store : uses
+CommandRegistry ..> AppendOnlyLog : logs to
+Parser ..> CommandRegistry : produces commands
+
+note right of Store
+  **Нарушение DIP**: Store знает
+  о StdEngine по умолчанию
+end note
+
+note right of IStorageEngine
+  **Нарушение**: интерфейс зависит
+  от StoreIterator (детали реализации)
+end note
+
+@enduml

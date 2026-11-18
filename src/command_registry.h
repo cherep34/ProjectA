@@ -9,7 +9,9 @@
 #include <type_traits>
 #include <system_error>
 #include <concepts>
+#include <memory>
 #include "function_traits.h"
+#include "ilog_sink.h"
 
 
 template<typename T>
@@ -49,23 +51,41 @@ T convert(std::string_view sv) {
 class CommandRegistry {
     using Handler = std::function<void(const std::vector<std::string>&)>;
     std::map<std::string, Handler> handlers_;
+    std::unique_ptr<ILogSink> log_sink_;
     
 public:
-        template<CommandHandler F>
-        void register_command(const std::string& name, F handler) {
-            constexpr size_t arity = function_arity_v<F>;
-            
-            handlers_.insert_or_assign(name, [handler, arity](const std::vector<std::string>& args) {
-                if (args.size() != arity) {
-                    throw std::runtime_error(
-                        "Command expects " + std::to_string(arity) + 
-                        " argument(s), got " + std::to_string(args.size()));
-                }
-                call_with_args(handler, args, std::make_index_sequence<arity>{});
-            }); 
-        }
+    CommandRegistry() : log_sink_(std::make_unique<NullLogSink>()) {}
+    
+    explicit CommandRegistry(std::unique_ptr<ILogSink> sink) 
+        : log_sink_(std::move(sink)) {}
+
+    CommandRegistry(const CommandRegistry&) = delete;
+    CommandRegistry& operator=(const CommandRegistry&) = delete;
+    
+    CommandRegistry(CommandRegistry&&) noexcept = default;
+    CommandRegistry& operator=(CommandRegistry&&) noexcept = default;
+    
+    template<CommandHandler F>
+    void register_command(const std::string& name, F handler) {
+        constexpr size_t arity = function_arity_v<F>;
+        
+        handlers_.insert_or_assign(name, [handler, arity](const std::vector<std::string>& args) {
+            if (args.size() != arity) {
+                throw std::runtime_error(
+                    "Command expects " + std::to_string(arity) + 
+                    " argument(s), got " + std::to_string(args.size()));
+            }
+            call_with_args(handler, args, std::make_index_sequence<arity>{});
+        }); 
+    }
     
     void execute(const std::string& name, const std::vector<std::string>& args) {
+        std::string log_entry = name;
+        for (const auto& arg : args) {
+            log_entry += " " + arg;
+        }
+        log_sink_->write(log_entry);
+        
         auto it = handlers_.find(name);
         if (it == handlers_.end()) {
             throw std::runtime_error("Unknown command: " + name);
@@ -78,6 +98,8 @@ public:
     }
     
     size_t size() const { return handlers_.size(); }
+    
+    ILogSink* sink() const { return log_sink_.get(); }
     
 private:
     template<typename F, size_t... Is>

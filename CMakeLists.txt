@@ -47,6 +47,7 @@ add_executable(kvs_tests
     tests/test_store_iterator.cpp
     tests/test_keys_range.cpp
     tests/test_algorithms.cpp
+    tests/test_iclock.cpp
 )
 
 add_executable(list_benchmark benchmarks/list_benchmark.cpp)

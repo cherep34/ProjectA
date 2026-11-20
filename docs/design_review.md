@@ -66,3 +66,30 @@
 ### 5. Зависимость `IStorageEngine` от `StoreIterator`
 
 Формально это нарушение ISP, но `StoreIterator` — лёгкий value-тип (хранит один `std::map::const_iterator`), и его включение в интерфейс не создаёт циклических зависимостей. Устранение потребовало бы type-erasure (например, `std::function` или концепты), что избыточно для текущего масштаба.
+
+---
+
+# Design Review Report (Этап 10)
+
+## Архитектура: Clean Architecture (3 слоя)
+
+domain/ ← ядро: IValue, IStorageEngine, IEventPublisher, IClock, ILogSink
+↑
+application/ ← сценарии: Store, CommandRegistry, handlers
+↑
+infrastructure/ ← реализации: StdEngine, HashEngine, FileLogSink, KafkaEventPublisher
+
+
+Зависимости направлены **только внутрь**. `domain` собирается без линковки с чем-либо, кроме стандартной библиотеки.
+
+## Ключевые изменения
+
+1. **Разделение на слои**: `domain/`, `application/`, `infrastructure/`
+2. **Новый порт**: `IEventPublisher` в domain, реализация `KafkaEventPublisher` в infrastructure
+3. **Consumer**: отдельный исполняемый файл `kvs_tail` для просмотра событий в реальном времени
+4. **Ключ партиционирования**: ключ сообщения = ключ записи в KVS → все события по одному ключу в одной партиции → порядок сохраняется
+5. **Тесты**: `MockEventPublisher` накапливает события в вектор, работает без брокера
+
+## Что осознанно оставлено
+
+- **Потеря событий при переполнении очереди** — описано в `docs/events.md`. Это осознанный выбор: хранилище не должно блокироваться из-за недоступности брокера.

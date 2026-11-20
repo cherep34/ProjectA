@@ -1,0 +1,31 @@
+SET aga agaga
+GET aga
+MSET aga agaga
+MSET a a b b c c d d
+GET a
+GET c
+SET agaga aga
+GET agaga
+SET agaga aga
+GET agaga
+SET aga aga
+GET aga
+SET 1
+STRLEN aga
+SET aga agaga
+DEL aga
+MSET a a b b c c
+MSET a a b b c c d d
+SET aga agaga
+EXPIRE aga 2
+GET aga
+SET A a
+DEL A
+SET A a
+EXPIRE A 3
+GET A
+SET A a
+EXPIRE A 10
+GET A
+GET A
+GET A

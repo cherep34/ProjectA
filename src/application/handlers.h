@@ -331,4 +331,15 @@ inline void register_all_commands(CommandRegistry& registry, Store& store) {
         
         std::cout << new_cursor << "\n";
     });
+
+        // EXPIRE key seconds
+    registry.register_command("EXPIRE", [&](std::string_view key, std::string_view seconds_str) {
+        try {
+            int seconds = std::stoi(std::string(seconds_str));
+            // Redis возвращает 1, если TTL установлен, и 0, если ключ не существует
+            std::cout << (store.expire(std::string(key), std::chrono::seconds(seconds)) ? "1" : "0") << "\n";
+        } catch (const std::exception&) {
+            std::cout << "ERR Invalid seconds value\n";
+        }
+    });
 }

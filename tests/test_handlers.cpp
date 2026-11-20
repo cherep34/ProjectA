@@ -1,3 +1,4 @@
+#include "std_engine.h"
 #include <gtest/gtest.h>
 #include "store.h"
 #include "string_value.h"

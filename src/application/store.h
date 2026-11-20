@@ -7,18 +7,26 @@
 #include <memory>
 #include <ranges>
 #include <algorithm>
+#include <chrono>
+#include <unordered_map>
 #include "ivalue.h"
 #include "store_iterator.h"
 #include "key_like.h"
 #include "istorage_engine.h"
-#include "std_engine.h"
+#include "i_event_publisher.h"
+
 
 class Store {
 private:
     std::unique_ptr<IStorageEngine> engine;
+    std::unique_ptr<IEventPublisher> publisher_;
+    
+    std::unordered_map<std::string, std::chrono::system_clock::time_point> ttl_map_;
     
     void swap(Store& other) noexcept {
         std::swap(engine, other.engine);
+        std::swap(publisher_, other.publisher_);
+        std::swap(ttl_map_, other.ttl_map_);
     }
     
     static bool match_pattern(const std::string& key, const std::string& pattern) {
@@ -38,10 +46,32 @@ private:
         return keys;
     }
     
+    void emit_event(const std::string& key, const std::string& event_type, const std::string& payload) {
+        if (publisher_) {
+            publisher_->publish(key, event_type, payload);
+        }
+    }
+    
+    bool check_and_remove_expired(const std::string& key) {
+        auto it = ttl_map_.find(key);
+        if (it != ttl_map_.end()) {
+            if (std::chrono::system_clock::now() >= it->second) {
+                engine->erase(key);
+                ttl_map_.erase(it);
+                emit_event(key, "KeyExpired", "TTL");
+                return true;
+            }
+        }
+        return false;
+    }
+    
 public:
     Store() = delete;
     
-    explicit Store(std::unique_ptr<IStorageEngine> eng) : engine(std::move(eng)) {}
+    explicit Store(std::unique_ptr<IStorageEngine> eng,
+                   std::unique_ptr<IEventPublisher> publisher = nullptr)
+        : engine(std::move(eng))
+        , publisher_(std::move(publisher)) {}
     
     Store(const Store&) = delete;
     Store& operator=(const Store&) = delete;
@@ -53,19 +83,45 @@ public:
     
     template<KeyLike K>
     void set(const K& key, std::unique_ptr<IValue> value) {
-        engine->put(std::string(to_string_view(key)), std::move(value));
+        std::string key_str(to_string_view(key));
+        engine->put(key_str, std::move(value));
+        ttl_map_.erase(key_str);
+        emit_event(key_str, "KeyChanged", "SET");
     }
     
     template<KeyLike K>
-    std::optional<IValue*> get(const K& key) const {
-        IValue* ptr = engine->get(std::string(to_string_view(key)));
+    std::optional<IValue*> get(const K& key) {
+        std::string key_str(to_string_view(key));
+        
+        if (check_and_remove_expired(key_str)) {
+            return std::nullopt;
+        }
+        
+        IValue* ptr = engine->get(key_str);
         if (ptr) return ptr;
         return std::nullopt;
     }
     
     template<KeyLike K>
     bool del(const K& key) {
-        return engine->erase(std::string(to_string_view(key)));
+        std::string key_str(to_string_view(key));
+        ttl_map_.erase(key_str); // Удаляем TTL
+        bool erased = engine->erase(key_str);
+        if (erased) {
+            emit_event(key_str, "KeyDeleted", "DEL");
+        }
+        return erased;
+    }
+    
+    template<KeyLike K>
+    bool expire(const K& key, std::chrono::seconds seconds) {
+        std::string key_str(to_string_view(key));
+        if (!engine->contains(key_str)) {
+            return false;
+        }
+        
+        ttl_map_[key_str] = std::chrono::system_clock::now() + seconds;
+        return true;
     }
     
     std::size_t size() const { return engine->size(); }

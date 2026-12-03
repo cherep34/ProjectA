@@ -137,3 +137,11 @@ add_executable(engine_benchmark benchmarks/engine_benchmark.cpp)
 target_compile_options(engine_benchmark PRIVATE -O3)
 target_include_directories(engine_benchmark PRIVATE ${CMAKE_SOURCE_DIR}/src/infrastructure ${CMAKE_SOURCE_DIR}/src/domain)
 target_link_libraries(engine_benchmark PRIVATE kvs_infrastructure)
+
+add_executable(shard_benchmark benchmarks/shard_benchmark.cpp)
+target_compile_options(shard_benchmark PRIVATE -O3)
+target_include_directories(shard_benchmark PRIVATE 
+    ${CMAKE_SOURCE_DIR}/src/infrastructure 
+    ${CMAKE_SOURCE_DIR}/src/domain
+)
+target_link_libraries(shard_benchmark PRIVATE kvs_infrastructure)

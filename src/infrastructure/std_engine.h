@@ -110,22 +110,24 @@ public:
     void mset(std::vector<std::pair<std::string, std::unique_ptr<IValue>>> pairs) override {
         if (pairs.empty()) return;
         
-        // ❌ НАИВНАЯ РЕАЛИЗАЦИЯ: захватываем мьютексы в порядке следования ключей
-        // и удерживаем их все одновременно. Это может вызвать дедлок!
-        
-        std::vector<Shard*> unique_shards;
+        std::vector<std::pair<std::size_t, Shard*>> unique_shards;
         for (const auto& [key, value] : pairs) {
+            std::size_t idx = shard_index(key);
             Shard* shard = &get_shard(key);
-            if (std::find(unique_shards.begin(), unique_shards.end(), shard) == unique_shards.end()) {
-                unique_shards.push_back(shard);
+            if (std::find_if(unique_shards.begin(), unique_shards.end(),
+                             [shard](const auto& p) { return p.second == shard; }) == unique_shards.end()) {
+                unique_shards.emplace_back(idx, shard);
             }
         }
         
+        std::sort(unique_shards.begin(), unique_shards.end(),
+                  [](const auto& a, const auto& b) { return a.first < b.first; });
+
         std::vector<std::unique_lock<std::mutex>> locks;
-        for (Shard* shard : unique_shards) {
+        for (auto& [idx, shard] : unique_shards) {
             locks.emplace_back(shard->get_mutex());
         }
-        
+
         for (auto& [key, value] : pairs) {
             get_shard(key).put_direct(std::move(key), std::move(value));
         }

@@ -62,7 +62,7 @@ public:
         }
     }
 
-    IValue* get(const std::string& key) const override {
+    IValue* get(const std::string& key) override {
         std::size_t index = fnv1a_hash(key) % buckets.size();
         const auto& bucket = buckets[index];
         for (const auto& node : bucket) {
@@ -86,7 +86,7 @@ public:
         return false;
     }
 
-    bool contains(const std::string& key) const override {
+    bool contains(const std::string& key) override {
         return get(key) != nullptr;
     }
 
@@ -122,5 +122,22 @@ public:
 
     StoreIterator end() const override {
         throw std::runtime_error("HashEngine iterator not fully implemented yet");
+    }
+
+    bool set_ttl(const std::string& key, std::chrono::steady_clock::time_point expires_at) override {
+        (void)key;
+        (void)expires_at;
+        return false;
+    }
+
+    std::vector<std::string> get_expired_keys(std::chrono::steady_clock::time_point now) override {
+        (void)now;
+        return {};
+    }
+
+    void mset(std::vector<std::pair<std::string, std::unique_ptr<IValue>>> pairs) override {
+        for (auto& [key, value] : pairs) {
+            put(std::move(key), std::move(value));
+        }
     }
 };

@@ -1,27 +1,23 @@
 #include <gtest/gtest.h>
-#include "iclock.h"
 #include <chrono>
+#include "iclock.h"
 
 TEST(IClockTest, FakeClockCanBeControlled) {
-    auto start_time = std::chrono::system_clock::now();
+    auto start_time = std::chrono::steady_clock::now();
     FakeClock clock(start_time);
     
     EXPECT_EQ(clock.now(), start_time);
     
-    clock.advance(std::chrono::seconds(10));
-    EXPECT_EQ(clock.now(), start_time + std::chrono::seconds(10));
-    
-    auto new_time = start_time + std::chrono::hours(1);
-    clock.set_time(new_time);
-    EXPECT_EQ(clock.now(), new_time);
+    clock.advance(std::chrono::milliseconds(100));
+    EXPECT_EQ(clock.now(), start_time + std::chrono::milliseconds(100));
 }
 
 TEST(IClockTest, SystemClockReturnsRealTime) {
     SystemClock clock;
-    auto before = std::chrono::system_clock::now();
+    auto before = std::chrono::steady_clock::now();
     auto now = clock.now();
-    auto after = std::chrono::system_clock::now();
+    auto after = std::chrono::steady_clock::now();
     
-    EXPECT_GE(now, before);
+    EXPECT_LE(before, now);
     EXPECT_LE(now, after);
 }

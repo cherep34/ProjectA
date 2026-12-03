@@ -3,6 +3,7 @@
 #include <sstream>
 #include <vector>
 #include <memory>
+#include "ttl_reaper.h"
 #include "store.h"
 #include "ilog_sink.h"
 #include "std_engine.h"
@@ -11,6 +12,7 @@
 #include "command_registry.h"
 #include "handlers.h"
 #include "kafka_event_publisher.h"
+#include "iclock.h"
 
 std::vector<std::string> tokenize_simple(const std::string& line) {
     std::vector<std::string> tokens;
@@ -38,11 +40,17 @@ int main(int argc, char* argv[]) {
     
     std::unique_ptr<ILogSink> log_sink = std::make_unique<FileLogSink>("kvs.log");
     
-    // Создаём Kafka publisher
     std::unique_ptr<IEventPublisher> kafka_publisher = std::make_unique<KafkaEventPublisher>("kvs.events");
     
-    // Передаём publisher в Store
+    IStorageEngine* engine_ptr = engine.get();
+    IEventPublisher* publisher_ptr = kafka_publisher.get();
+    
     Store store(std::move(engine), std::move(kafka_publisher));
+
+    std::unique_ptr<IClock> clock = std::make_unique<SystemClock>();
+
+    TtlReaper reaper(*engine_ptr, publisher_ptr, *clock, std::chrono::milliseconds(100));
+    
     CommandRegistry registry(std::move(log_sink)); 
     register_all_commands(registry, store);
     

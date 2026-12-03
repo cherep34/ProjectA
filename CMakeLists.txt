@@ -36,6 +36,7 @@ target_link_libraries(kvs_application PUBLIC kvs_domain)
 # ==============================================================================
 add_library(kvs_infrastructure STATIC
     src/infrastructure/owning_buffer.cpp
+    src/infrastructure/shard.cpp
 )
 target_include_directories(kvs_infrastructure PUBLIC 
     ${CMAKE_SOURCE_DIR}/src/infrastructure
@@ -97,6 +98,11 @@ add_executable(kvs_tests
     tests/test_algorithms.cpp
     tests/test_iclock.cpp
     tests/test_event_publisher.cpp
+    tests/test_mset_deadlock.cpp
+    tests/test_thread_pool.cpp
+    tests/test_ttl_reaper.cpp
+    tests/test_compact.cpp
+    tests/test_mset_deadlock_naive.cpp
 )
 target_include_directories(kvs_tests PRIVATE 
     ${CMAKE_SOURCE_DIR}/src/domain
@@ -130,3 +136,4 @@ target_include_directories(hash_benchmark PRIVATE ${CMAKE_SOURCE_DIR}/src/infras
 add_executable(engine_benchmark benchmarks/engine_benchmark.cpp)
 target_compile_options(engine_benchmark PRIVATE -O3)
 target_include_directories(engine_benchmark PRIVATE ${CMAKE_SOURCE_DIR}/src/infrastructure ${CMAKE_SOURCE_DIR}/src/domain)
+target_link_libraries(engine_benchmark PRIVATE kvs_infrastructure)

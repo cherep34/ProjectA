@@ -342,4 +342,13 @@ inline void register_all_commands(CommandRegistry& registry, Store& store) {
             std::cout << "ERR Invalid seconds value\n";
         }
     });
+
+    // COMPACT
+    registry.register_command("COMPACT", [&]() {
+        auto future = store.compact();
+        std::cout << "Compaction started in background\n";
+        // Результат будет доступен через future.get(), когда работа завершится.
+        // В реальном CLI клиент может продолжить работу, а результат 
+        // может быть доставлен асинхронно (например, через лог или kvs_tail).
+    });
 }

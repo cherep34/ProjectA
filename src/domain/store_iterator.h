@@ -2,16 +2,13 @@
 
 #include <iterator>
 #include <string>
-#include <map>
+#include <vector>
 #include <memory>
-#include "ivalue.h"
 
 class StoreIterator {
 private:
-    using MapType = std::map<std::string, std::unique_ptr<IValue>>;
-    using IteratorType = MapType::const_iterator;
-    
-    IteratorType it_;
+    std::shared_ptr<const std::vector<std::string>> keys_;
+    std::size_t index_;
     
 public:
     using iterator_category = std::forward_iterator_tag;
@@ -20,17 +17,43 @@ public:
     using pointer = const std::string*;
     using reference = const std::string&;
     
-    StoreIterator() = default;
-    explicit StoreIterator(IteratorType it) : it_(it) {}
+    StoreIterator() : index_(0) {}
     
-    reference operator*() const { return it_->first; }
-    pointer operator->() const { return &(it_->first); }
+    StoreIterator(std::shared_ptr<const std::vector<std::string>> keys, std::size_t index) 
+        : keys_(std::move(keys)), index_(index) {}
     
-    StoreIterator& operator++() { ++it_; return *this; }
-    StoreIterator operator++(int) { StoreIterator tmp = *this; ++it_; return tmp; }
+    reference operator*() const { 
+        return (*keys_)[index_]; 
+    }
     
-    bool operator==(const StoreIterator& other) const { return it_ == other.it_; }
-    bool operator!=(const StoreIterator& other) const { return it_ != other.it_; }
+    pointer operator->() const { 
+        return &(*keys_)[index_]; 
+    }
+    
+    StoreIterator& operator++() { 
+        ++index_; 
+        return *this; 
+    }
+    
+    StoreIterator operator++(int) { 
+        StoreIterator tmp = *this; 
+        ++index_; 
+        return tmp; 
+    }
+    
+    bool operator==(const StoreIterator& other) const { 
+        bool this_is_end = !keys_ || (keys_ && index_ >= keys_->size());
+        bool other_is_end = !other.keys_ || (other.keys_ && other.index_ >= other.keys_->size());
+        
+        if (this_is_end && other_is_end) return true;
+        if (this_is_end || other_is_end) return false;
+        
+        return index_ == other.index_ && keys_ == other.keys_;
+    }
+    
+    bool operator!=(const StoreIterator& other) const { 
+        return !(*this == other); 
+    }
 };
 
 static_assert(std::forward_iterator<StoreIterator>, 

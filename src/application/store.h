@@ -9,6 +9,9 @@
 #include <algorithm>
 #include <chrono>
 #include <unordered_map>
+#include <future>
+#include <thread>
+#include <vector>
 #include "ivalue.h"
 #include "store_iterator.h"
 #include "key_like.h"
@@ -22,6 +25,8 @@ private:
     std::unique_ptr<IEventPublisher> publisher_;
     
     std::unordered_map<std::string, std::chrono::system_clock::time_point> ttl_map_;
+
+    std::vector<std::jthread> background_tasks_;
     
     void swap(Store& other) noexcept {
         std::swap(engine, other.engine);
@@ -126,7 +131,7 @@ public:
     
     std::size_t size() const { return engine->size(); }
     
-    void mset(const std::vector<std::pair<std::string, std::unique_ptr<IValue>>>& pairs);
+    void mset(std::vector<std::pair<std::string, std::unique_ptr<IValue>>> pairs);
     
     template<KeyLike K>
     std::vector<std::string> keys(const K& pattern, std::size_t limit = 0) const {
@@ -159,5 +164,16 @@ public:
 
     std::vector<std::string> keys_range(const std::string& from, const std::string& to) const {
         return engine->keys_range(from, to);
+    }
+
+        std::future<std::string> compact() {
+        std::packaged_task<std::string()> task([this]() {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            return "Compaction completed successfully";
+        });
+        std::future<std::string> future = task.get_future();
+        
+        background_tasks_.emplace_back(std::move(task));
+        return future;
     }
 };

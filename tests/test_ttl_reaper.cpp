@@ -40,8 +40,8 @@ TEST(TtlReaperTest, RemovesExpiredKeysAndPublishesEvent) {
     // Будим reaper
     reaper.wake_up();
     
-    // Даём время на обработку
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    // Даём БОЛЬШЕ времени на обработку (под TSan всё медленнее)
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
     
     // Проверяем, что ключ удалён
     EXPECT_FALSE(engine.contains("temp"));

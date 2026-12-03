@@ -11,12 +11,12 @@
 #include "istorage_engine.h"
 
 // Фоновый сборщик истёкших ключей по TTL.
-
+//
 // Это пример шаблона "Active Object": поток владеет своим циклом обработки,
 // внешние клиенты взаимодействуют с ним только через асинхронные сигналы
 // (wake_up, request_stop). 
 // Задача: вынести длительную или периодическую операцию (сборку TTL) в фоновый поток, не блокируя основной.
-// Плата: сложность отладки, необходимость корректной синхронизации при остановке (graceful shutdown) 
+// Плата: сложность отладки, необходимость корректной синхронизации при остановке (graceful shutdown)
 // и невозможность мгновенного получения результата.
 class TtlReaper {
 private:
@@ -25,9 +25,13 @@ private:
     IClock& clock_;
     std::chrono::milliseconds interval_;
     
-    std::jthread thread_;
+    // ⚠️ КРИТИЧЕСКИ ВАЖНО: мьютекс и CV должны быть объявлены ПЕРЕД thread_!
+    // Поля инициализируются в порядке объявления (сверху вниз).
+    // std::jthread стартует сразу в конструкторе, и его лямбда обращается к wake_mutex_.
+    // Если мьютекс объявлен после thread_, он ещё не инициализирован → Undefined Behavior.
     std::mutex wake_mutex_;
     std::condition_variable wake_cv_;
+    std::jthread thread_;  // ← ОБЯЗАТЕЛЬНО ПОСЛЕДНИМ!
     
     void worker_loop(std::stop_token st) {
         while (!st.stop_requested()) {
@@ -50,7 +54,7 @@ private:
             }
         }
     }
-    
+
 public:
     TtlReaper(IStorageEngine& engine,
               IEventPublisher* publisher,
@@ -66,11 +70,12 @@ public:
     ~TtlReaper() {
         thread_.request_stop();
         wake_cv_.notify_all();
+        // std::jthread автоматически выполнит join() в своём деструкторе
     }
-    
+
     TtlReaper(const TtlReaper&) = delete;
     TtlReaper& operator=(const TtlReaper&) = delete;
-    
+
     void wake_up() {
         wake_cv_.notify_all();
     }

@@ -4,25 +4,26 @@
 #include <cstddef>
 #include <functional>
 #include <mutex>
-#include <queue>
 #include <stdexcept>
 #include <thread>
 #include <vector>
+#include "lock_free_stack.h" // <-- Подключаем наш lock-free стек
 
-// Это реализация шаблона "Monitor Object" (из каталога GoF/GRASP):
-// очередь задач и мьютекс инкапсулированы внутри, внешние клиенты
-// взаимодействуют только через синхронизированный метод submit().
-// Задача: обеспечить безопасный доступ к общей очереди задач из множества потоков.
-// Плата: накладные расходы на блокировку мьютекса при каждом вызове submit() 
-// и пробуждение потоков через condition_variable.
 class ThreadPool {
 private:
     std::vector<std::jthread> workers_;
-    std::queue<std::function<void()>> tasks_;
-    mutable std::mutex queue_mutex_;
+    
+    // ЗАМЕНА: вместо std::queue + std::mutex для данных, используем LockFreeStack
+    LockFreeStack<std::function<void()>> tasks_;
+    
+    // Мьютекс и CV оставляем ТОЛЬКО для управления сном/пробуждением потоков
+    mutable std::mutex wake_mutex_;
     std::condition_variable cv_;
-    bool shutdown_requested_{false};
-
+    std::atomic<bool> shutdown_requested_{false};
+    
+    std::size_t active_tasks_{0};
+    std::condition_variable done_cv_;
+    
 public:
     explicit ThreadPool(std::size_t num_threads = std::thread::hardware_concurrency()) {
         if (num_threads == 0) num_threads = 1;
@@ -33,63 +34,71 @@ public:
             });
         }
     }
-
+    
     ThreadPool(const ThreadPool&) = delete;
     ThreadPool& operator=(const ThreadPool&) = delete;
     ThreadPool(ThreadPool&&) = delete;
     ThreadPool& operator=(ThreadPool&&) = delete;
-
+    
     ~ThreadPool() {
         shutdown();
     }
-
+    
     template <class F>
     void submit(F&& task) {
-        {
-            std::lock_guard lock(queue_mutex_);
-            if (shutdown_requested_) {
-                throw std::runtime_error("ThreadPool: cannot submit tasks after shutdown");
-            }
-            tasks_.push(std::forward<F>(task));
-        }
+        // 1. Кладем задачу в lock-free структуру (без мьютекса!)
+        tasks_.push(std::forward<F>(task));
+        // 2. Будим один спящий поток, чтобы он забрал задачу
         cv_.notify_one();
     }
-
+    
     void shutdown() {
-        {
-            std::unique_lock lock(queue_mutex_);
-            if (shutdown_requested_) return;
-            shutdown_requested_ = true;
-            
-            // Ждём, пока все задачи не будут выполнены
-            cv_.wait(lock, [this] { return tasks_.empty(); });
-        }
-        cv_.notify_all();
+        shutdown_requested_.store(true, std::memory_order_release);
+        // Будим ВСЕ потоки, чтобы они проверили флаг shutdown и вышли
+        cv_.notify_all(); 
+        
+        std::unique_lock lock(wake_mutex_);
+        // Ждем, пока стек опустеет И все взятые задачи завершатся
+        done_cv_.wait(lock, [this] {
+            return tasks_.empty() && active_tasks_ == 0;
+        });
     }
-
+    
     std::size_t size() const noexcept {
         return workers_.size();
     }
-
+    
 private:
     void worker_loop(std::stop_token st) {
         while (true) {
-            std::function<void()> task;
-            {
-                std::unique_lock lock(queue_mutex_);
-                cv_.wait(lock, [&] {
-                    return !tasks_.empty() || shutdown_requested_ || st.stop_requested();
-                });
+            // Пытаемся взять задачу из lock-free стека
+            auto task_opt = tasks_.pop();
+            
+            if (task_opt.has_value()) {
+                // Успешно взяли задачу
+                auto task = std::move(task_opt.value());
+                ++active_tasks_;
                 
-                if (!tasks_.empty()) {
-                    task = std::move(tasks_.front());
-                    tasks_.pop();
-                    cv_.notify_all(); 
-                } else {
+                try {
+                    task();
+                } catch (...) {
+                    // Игнорируем исключения
+                }
+                
+                --active_tasks_;
+                done_cv_.notify_all(); // Сообщаем shutdown(), что задача выполнена
+            } else {
+                // Стек пуст. Проверяем, нужно ли завершаться.
+                if (shutdown_requested_.load(std::memory_order_acquire) || st.stop_requested()) {
                     return;
                 }
+                
+                // Задач нет и завершаться рано -> засыпаем до следующего notify
+                std::unique_lock lock(wake_mutex_);
+                cv_.wait(lock, [this, &st] {
+                    return shutdown_requested_.load(std::memory_order_relaxed) || st.stop_requested();
+                });
             }
-            task();
         }
     }
 };

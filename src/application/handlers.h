@@ -351,4 +351,45 @@ inline void register_all_commands(CommandRegistry& registry, Store& store) {
         // В реальном CLI клиент может продолжить работу, а результат 
         // может быть доставлен асинхронно (например, через лог или kvs_tail).
     });
+
+    // STATS
+    registry.register_command("STATS", [&]() {
+        auto m = store.get_metrics();
+        std::cout << "total_operations: " << m->total_operations.load(std::memory_order_relaxed) << "\n";
+        std::cout << "hits: " << m->hits.load(std::memory_order_relaxed) << "\n";
+        std::cout << "misses: " << m->misses.load(std::memory_order_relaxed) << "\n";
+        std::cout << "ttl_evictions: " << m->ttl_evictions.load(std::memory_order_relaxed) << "\n";
+    });
+
+
+    // CONFIG GET — показать текущую конфигурацию
+    registry.register_command("CONFIG_GET", [&]() {
+        auto cfg = store.get_config();
+        std::cout << "max_connections: " << cfg->max_connections << "\n";
+        std::cout << "timeout_ms: " << cfg->timeout_ms << "\n";
+        std::cout << "log_level: " << cfg->log_level << "\n";
+        std::cout << "server_name: " << cfg->server_name << "\n";
+    });
+    
+    // CONFIG SET <key> <value> — изменить параметр
+    registry.register_command("CONFIG_SET", [&](std::string key, std::string value) {
+        auto old_cfg = store.get_config();
+        auto new_cfg = std::make_shared<ServerConfig>(*old_cfg); // копируем
+        
+        if (key == "max_connections") {
+            new_cfg->max_connections = std::stoul(value);
+        } else if (key == "timeout_ms") {
+            new_cfg->timeout_ms = std::stoul(value);
+        } else if (key == "log_level") {
+            new_cfg->log_level = std::stoul(value);
+        } else if (key == "server_name") {
+            new_cfg->server_name = value;
+        } else {
+            std::cout << "ERR Unknown config key: " << key << "\n";
+            return;
+        }
+        
+        store.set_config(std::move(new_cfg));
+        std::cout << "OK\n";
+    });
 }

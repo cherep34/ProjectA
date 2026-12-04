@@ -103,6 +103,11 @@ add_executable(kvs_tests
     tests/test_ttl_reaper.cpp
     tests/test_compact.cpp
     tests/test_mset_deadlock_naive.cpp
+    tests/test_metrics.cpp
+    tests/test_config_publish.cpp
+    tests/test_spinlock.cpp
+    tests/test_lock_free_stack.cpp
+    tests/test_aba_problem.cpp
 )
 target_include_directories(kvs_tests PRIVATE 
     ${CMAKE_SOURCE_DIR}/src/domain
